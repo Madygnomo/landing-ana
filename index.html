@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ana Pineda — Motion Grapher</title>
+    <link rel="preload" href="/OptimusPrinceps.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/VT323-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: 'OptimusPrinceps';
+        src: url('/OptimusPrinceps.woff2') format('woff2');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'VT323';
+        src: url('/VT323-Regular.woff2') format('woff2'),
+             url('/VT323-Regular.woff') format('woff');
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        overflow: hidden;
+        background: #111;
+        font-family: 'VT323', monospace;
+      }
+
+      /* A-Frame canvas */
+      .a-canvas {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Overlay de texto — siempre visible, sobre el canvas dithereado */
+      #text-overlay {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 5vh 5vw;
+      }
+
+      #title-group {
+        text-align: center;
+      }
+
+      #title {
+        font-family: 'OptimusPrinceps', serif;
+        font-size: clamp(2.5rem, 8vw, 6rem);
+        color: #000000;
+        text-shadow: 0 0 30px rgba(255,255,255,0.15);
+        letter-spacing: 0.15em;
+      }
+
+      #subtitle {
+        font-family: 'VT323', monospace;
+        font-size: clamp(1rem, 3vw, 2rem);
+        color: #111111;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        margin-top: 0.5rem;
+      }
+
+      #cta {
+        font-family: 'VT323', monospace;
+        font-size: clamp(0.9rem, 2vw, 1.2rem);
+        color: rgba(20,20,20,0.8);
+        letter-spacing: 0.15em;
+        animation: pulse 2s ease-in-out infinite;
+        margin-bottom: 4vh;
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 0.4; }
+        50% { opacity: 1; }
+      }
+
+      #social-links {
+        position: absolute;
+        bottom: 2vh;
+        left: 2vw;
+        display: flex;
+        gap: 0.6rem;
+        align-items: center;
+        z-index: 10;
+        pointer-events: auto;
+      }
+      .social-circle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: rgba(17,17,17,0.55);
+        color: #fff;
+        font-family: 'VT323', monospace;
+        font-size: 13px;
+        font-weight: 600;
+        transition: background 0.2s;
+        text-decoration: none;
+      }
+      .social-circle:hover {
+        background: rgba(17,17,17,0.85);
+      }
+
+      /* Overlay de transición (fade a negro) */
+      #fade-overlay {
+        position: fixed;
+        inset: 0;
+        background: #000;
+        z-index: 20;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.4s ease;
+      }
+      #fade-overlay.active {
+        opacity: 1;
+        pointer-events: all;
+      }
+
+      /* Theater mode — Vimeo */
+      #theater {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: none;
+        background: #000;
+      }
+      #theater.active {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #theater iframe {
+        width: 100vw;
+        height: 56.25vw;
+        max-height: 100vh;
+        max-width: 177.78vh;
+        border: none;
+      }
+
+      #close-theater {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        z-index: 40;
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.2);
+        color: #fff;
+        font-size: 28px;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-family: 'VT323', monospace;
+        backdrop-filter: blur(8px);
+        transition: background 0.2s;
+      }
+      #close-theater:hover {
+        background: rgba(255,255,255,0.25);
+      }
+      #close-theater.visible {
+        display: flex;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- A-Frame Scene -->
+    <a-scene
+      id="scene"
+      background="color: #9ba29a"
+      renderer="antialias: true; colorManagement: true;"
+      cursor="rayOrigin: mouse"
+      raycaster="far: 100"
+      vr-mode-ui="enabled: false"
+      device-orientation-permission-ui="enabled: false"
+      dithering-effect
+    >
+      <a-assets>
+        <a-asset-item id="tv-model" src="/TV.glb"></a-asset-item>
+      </a-assets>
+
+      <!-- Luces suaves tipo estudio -->
+      <a-light type="ambient" color="#fff" intensity="0.6"></a-light>
+      <a-light type="directional" color="#fff" intensity="1.2" position="5 10 7"></a-light>
+      <a-light type="directional" color="#bcd7ff" intensity="0.8" position="-3 5 -4"></a-light>
+      <a-light type="hemisphere" color="#bcd7ff" intensity="0.4" ground-color="#444"></a-light>
+
+      <!-- TV 3D  -->
+      <a-entity
+        id="tv"
+        gltf-model="#tv-model"
+        position="0 -2.5 -2.5"
+        rotation="0 0 0"
+        responsive-tv
+        tv-interaction
+      ></a-entity>
+
+      <!-- Cámara con OrbitControls -->
+      <a-entity id="camera-rig"
+        camera="fov: 50; far: 100"
+        orbit-controls="target: 0 -0.8 -2.5; minAzimuthAngle: -1; maxAzimuthAngle: 0.75; minPolarAngle: 1.37; maxPolarAngle: 1.57; enableDamping: true; dampingFactor: 0.25; rotateSpeed: 1;"
+        position="0 0.5 7">
+      </a-entity>
+    </a-scene>
+
+    <!-- Texto overlay (siempre nítido, fuera del canvas dithereado) -->
+    <div id="text-overlay">
+      <div id="title-group">
+        <div id="title">Ana Pineda</div>
+        <div id="subtitle">Motion Grapher & Video Editor</div>
+      </div>
+      <div id="cta">[ haz click en el TV para ver el reel ]</div>
+      <div id="social-links">
+        <a href="https://www.behance.net/an4mari4" target="_blank" rel="noopener noreferrer" aria-label="Behance">
+          <span class="social-circle">Be</span>
+        </a>
+        <a href="https://www.linkedin.com/in/an4mari4-p1neda" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+          <span class="social-circle">in</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Transición fade a negro -->
+    <div id="fade-overlay"></div>
+
+    <!-- Theater mode (Vimeo) -->
+    <div id="theater">
+      <iframe
+        id="vimeo-player"
+        src="https://player.vimeo.com/video/1165275804?autoplay=0&byline=0&portrait=0&title=0"
+        allow="autoplay; fullscreen"
+        allowfullscreen
+      ></iframe>
+    </div>
+    <button id="close-theater" aria-label="Cerrar">×</button>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
